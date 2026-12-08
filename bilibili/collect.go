@@ -26,12 +26,13 @@ type FavList struct {
 			}
 		}
 		Medias []struct { // 收藏夹中的视频
-			Id    int    `json:"id"`    // 稿件 avid
-			Type  int    `json:"type"`  // 内容类型 （视频稿件2 音频12 合集21）
-			Title string `json:"title"` // 标题
-			Cover string `json:"cover"` // 封面 url
-			Page  int    `json:"page"`  // 视频分P数
-			Bvid  string `json:"bvid"`  // BV 号
+			Id      int    `json:"id"`       // 稿件 avid
+			Type    int    `json:"type"`     // 内容类型 （视频稿件2 音频12 合集21）
+			Title   string `json:"title"`    // 标题
+			Cover   string `json:"cover"`    // 封面 url
+			Page    int    `json:"page"`     // 视频分P数
+			Bvid    string `json:"bvid"`     // BV 号
+			FavTime int64  `json:"fav_time"` // 收藏时间
 		}
 	}
 }

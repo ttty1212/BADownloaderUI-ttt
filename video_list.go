@@ -137,6 +137,7 @@ func (VideoList *VideoList) AddVideo(sessdata, bvid string, downloadCompilation 
 		var list VideoInformation
 		list.Bvid = video.Bvid
 		list.Cid = video.Videos[i].Cid
+		list.PartId = i + 1
 		list.Title = CheckFileName(video.Meta.Title)
 		list.PageTitle = CheckFileName(video.Videos[i].Part)
 		list.Format = AudioType.m4a
@@ -222,6 +223,12 @@ func (VideoList *VideoList) AddCollection(sessdata, favlistId string, count int,
 	if err != nil {
 		return err
 	}
+	favID, err := strconv.Atoi(favlistId)
+	if err != nil {
+		return err
+	}
+	favTitle := favlist.Data.Info.Title
+	start := len(VideoList.List)
 	// 计算下载页数
 	var pageCount int
 	if count == 0 {
@@ -244,25 +251,57 @@ func (VideoList *VideoList) AddCollection(sessdata, favlistId string, count int,
 		if err != nil {
 			return err
 		}
+		if favTitle == "" {
+			favTitle = favlist.Data.Info.Title
+		}
 
 		// 遍历分页
 		for j := 0; j < len(favlist.Data.Medias); j++ {
+			media := favlist.Data.Medias[j]
+			mediaStart := len(VideoList.List)
 
-			if favlist.Data.Medias[j].Type == 2 {
+			if media.Type == 2 {
 				// 添加视频到列表
-				err := VideoList.AddVideo(sessdata, favlist.Data.Medias[j].Bvid, downloadCompilation)
+				err := VideoList.AddVideo(sessdata, media.Bvid, downloadCompilation)
 				if err != nil {
 					continue
+				}
+				for k := mediaStart; k < len(VideoList.List); k++ {
+					item := &VideoList.List[k]
+					item.FavID = favID
+					item.FavTitle = favTitle
+					item.FavTime = media.FavTime
+					item.MediaID = media.Id
+					item.MediaType = "video"
+					item.Status = "active"
+				}
+			} else if media.Type == 12 {
+				// 添加收藏夹中的音频
+				err := VideoList.AddAudio(sessdata, strconv.Itoa(media.Id))
+				if err != nil {
+					continue
+				}
+				item := &VideoList.List[mediaStart]
+				item.FavID = favID
+				item.FavTitle = favTitle
+				item.FavTime = media.FavTime
+				item.MediaID = media.Id
+				item.MediaType = "audio"
+				item.Status = "active"
+				if item.PartId == 0 {
+					item.PartId = 1
 				}
 			} else {
-				// 添加收藏夹中的音频
-				err := VideoList.AddAudio(sessdata, strconv.Itoa(favlist.Data.Medias[j].Id))
-				if err != nil {
-					continue
-				}
+				continue
 			}
 		}
 	}
+
+	added := make([]*VideoInformation, 0, len(VideoList.List)-start)
+	for i := start; i < len(VideoList.List); i++ {
+		added = append(added, &VideoList.List[i])
+	}
+	AssignInitialOrders(added)
 
 	return nil
 }
