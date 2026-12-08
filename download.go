@@ -30,6 +30,10 @@ func (a *App) ListDownload(listPath string, opt DownloadOption) error {
 		return err
 	}
 
+	if err := ensureFavoritePlaylists(cfg, videoList); err != nil {
+		wails.LogErrorf(a.ctx, "生成收藏夹歌单失败：%s", err)
+	}
+
 	sem := make(chan struct{}, cfg.DownloadConfig.DownloadThreads+1)
 	var wg sync.WaitGroup
 	for i, video := range videoList.List {
@@ -48,6 +52,10 @@ func (a *App) ListDownload(listPath string, opt DownloadOption) error {
 		}(video, i)
 	}
 	wg.Wait()
+
+	if err := ensureFavoritePlaylists(cfg, videoList); err != nil {
+		wails.LogErrorf(a.ctx, "刷新收藏夹歌单失败：%s", err)
+	}
 
 	err = videoList.Save(listPath)
 	if err != nil {
