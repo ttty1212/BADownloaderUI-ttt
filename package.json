@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@varlet/ui": "^3.6.1"
+  }
+}
