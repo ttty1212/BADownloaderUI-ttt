@@ -69,24 +69,24 @@ type RemovedState struct {
 }
 
 type PlaylistDiff struct {
-	Exists               bool
-	Added                int
-	Removed              int
-	SourceChanged        int
-	Invalid              int
-	Unknown              int
-	AddedEntries         []PlaylistEntry
-	RemovedEntries       []PlaylistEntry
-	SourceChangedEntries []PlaylistEntry
-	InvalidEntries       []PlaylistEntry
-	UnknownEntries       []PlaylistEntry
+	Exists               bool            `json:"exists"`
+	Added                int             `json:"added"`
+	Removed              int             `json:"removed"`
+	SourceChanged        int             `json:"source_changed"`
+	Invalid              int             `json:"invalid"`
+	Unknown              int             `json:"unknown"`
+	AddedEntries         []PlaylistEntry `json:"added_entries"`
+	RemovedEntries       []PlaylistEntry `json:"removed_entries"`
+	SourceChangedEntries []PlaylistEntry `json:"source_changed_entries"`
+	InvalidEntries       []PlaylistEntry `json:"invalid_entries"`
+	UnknownEntries       []PlaylistEntry `json:"unknown_entries"`
 }
 
 type PlaylistUpdateResult struct {
-	Diff         PlaylistDiff
-	Downloaded   int
-	Failed       int
-	PlaylistPath string
+	Diff         PlaylistDiff `json:"diff"`
+	Downloaded   int          `json:"downloaded"`
+	Failed       int          `json:"failed"`
+	PlaylistPath string       `json:"playlist_path"`
 }
 
 func favoriteDir(cfg *Config, favTitle string, favID int) string {

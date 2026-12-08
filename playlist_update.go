@@ -200,6 +200,23 @@ func (a *App) prepareFavoriteUpdate(cfg *Config, listPath, fid string) (*favorit
 	if playlistPath == "" {
 		playlistPath = playlistPathFor(cfg, favTitle, favID)
 	}
+	if existing == nil {
+		entries := make([]VideoInformation, 0)
+		for _, video := range videoList.List {
+			if video.FavID == favID {
+				entries = append(entries, video)
+			}
+		}
+		if len(entries) > 0 {
+			built, err := BuildPlaylist(favID, favTitle, entries, cfg)
+			if err != nil {
+				return nil, err
+			}
+			existing = built
+			playlistPath = playlistPathFor(cfg, favTitle, favID)
+			applyPlaylistOrders(videoList, built, favID)
+		}
+	}
 
 	snapshot, err := FetchFavoriteSnapshot(sessdata, fid)
 	if err != nil {
@@ -244,7 +261,20 @@ func (a *App) PreviewFavoriteUpdate(listPath, fid string) (PlaylistDiff, error) 
 		return PlaylistDiff{}, err
 	}
 	if existing == nil {
-		return PlaylistDiff{Exists: false}, nil
+		videoList := new(VideoList)
+		if err := videoList.Get(listPath); err != nil && !os.IsNotExist(err) {
+			return PlaylistDiff{}, err
+		}
+		found := false
+		for _, video := range videoList.List {
+			if video.FavID == favID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return PlaylistDiff{Exists: false}, nil
+		}
 	}
 	plan, err := a.prepareFavoriteUpdate(cfg, listPath, fid)
 	if err != nil {

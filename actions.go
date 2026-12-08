@@ -175,21 +175,29 @@ func (a *App) AddCollectionToList(listPath, fid string, count int, downloadCompi
 	if err != nil {
 		return errors.New("收藏夹 ID 无效")
 	}
-	existing, _, err := findPlaylistForFavorite(cfg, favID)
-	if err != nil {
-		return err
-	}
-	if existing != nil {
-		if !cfg.PlaylistConfig.UpdateEnabled {
-			return errors.New("该收藏夹已有歌单，歌单更新功能已关闭")
-		}
-		return errors.New("该收藏夹已有歌单，请使用“更新已有歌单”")
-	}
-
 	videoList := new(VideoList)
 	err = videoList.Get(listPath)
 	if err != nil {
 		return err
+	}
+	existing, _, err := findPlaylistForFavorite(cfg, favID)
+	if err != nil {
+		return err
+	}
+	hasExisting := existing != nil
+	if !hasExisting {
+		for _, video := range videoList.List {
+			if video.FavID == favID {
+				hasExisting = true
+				break
+			}
+		}
+	}
+	if hasExisting {
+		if !cfg.PlaylistConfig.UpdateEnabled {
+			return errors.New("该收藏夹已有歌单，歌单更新功能已关闭")
+		}
+		return errors.New("该收藏夹已有歌单，请使用“更新已有歌单”")
 	}
 
 	sessdata := ""
@@ -319,6 +327,17 @@ func (a *App) SaveVideoList(newList VideoList, path string) error {
 	if err != nil {
 		return err
 	}
+	cfg := new(Config)
+	if err := cfg.Get(); err != nil {
+		return err
+	}
+	if err := ensureFavoritePlaylists(cfg, &newList); err != nil {
+		wails.LogErrorf(a.ctx, "刷新收藏夹歌单失败：%s", err)
+		return err
+	}
+	if err := newList.Save(path); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -330,6 +349,18 @@ func (a *App) TidyVideoList(listPath string) error {
 		return err
 	}
 
+	for i := range videoList.List {
+		if videoList.List[i].Delete {
+			videoList.List[i].Status = "excluded"
+		}
+	}
+	cfg := new(Config)
+	if err := cfg.Get(); err != nil {
+		return err
+	}
+	if err := ensureFavoritePlaylists(cfg, videoList); err != nil {
+		wails.LogErrorf(a.ctx, "刷新收藏夹歌单失败：%s", err)
+	}
 	videoList.Tidy()
 
 	err = videoList.Save(listPath)
