@@ -4,6 +4,7 @@ import (
 	"bili-audio-downloader/bilibili"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/tidwall/gjson"
 )
@@ -26,6 +27,16 @@ type VideoInformation struct {
 	Delete    bool   `json:"delete"`
 	Audio     AudioInformation
 	Meta      MetaInformation
+
+	FavID     int    `json:"fav_id,omitempty"`
+	FavTitle  string `json:"fav_title,omitempty"`
+	FavTime   int64  `json:"fav_time,omitempty"`
+	FavOrder  int    `json:"fav_order,omitempty"`
+	MediaID   int    `json:"media_id,omitempty"`
+	MediaType string `json:"media_type,omitempty"`
+	Status    string `json:"status,omitempty"`
+
+	TagsWarning string `json:"tags_warning,omitempty"`
 }
 type AudioInformation struct {
 	Quality int    `json:"quality"`
@@ -36,9 +47,62 @@ type MetaInformation struct {
 	Cover       string   `json:"cover"`
 	Author      string   `json:"author"`
 	Authors     []string `json:"authors"`      // 所有合作者（含UP主）
+	AuthorMids  []int    `json:"author_mids"`  // 有 MID 的作者，与 AuthorRoles 等长
+	AuthorRoles []string `json:"author_roles"` // 作者分工，与 AuthorMids 等长
+	UpMid       int      `json:"up_mid"`       // UP 主 MID
 	Desc        string   `json:"desc"`         // 视频简介
 	Tags        []string `json:"tags"`         // 视频标签
+	TagsWarning string   `json:"tags_warning,omitempty"`
 	Lyrics_path string   `json:"lyrics_path"`
+}
+
+// buildAuthors 构建作者名称、UID 与分工列表。
+// UP 主固定第一；有 MID 的作者进入 mids/roles，无 MID 的作者只保留名称。
+func buildAuthors(upName string, upMid int, staff []bilibili.StaffInfo) (names []string, mids []int, roles []string) {
+	upName = strings.TrimSpace(upName)
+	if upName == "" {
+		upName = "未知UP主"
+	}
+	names = append(names, upName)
+	if upMid > 0 {
+		mids = append(mids, upMid)
+		roles = append(roles, "UP主")
+	}
+
+	seenMids := make(map[int]bool)
+	if upMid > 0 {
+		seenMids[upMid] = true
+	}
+	seenNames := make(map[string]bool)
+	seenNames[upName] = true
+
+	for _, member := range staff {
+		name := strings.TrimSpace(member.Name)
+		if name == "" {
+			continue
+		}
+		if member.Mid > 0 && seenMids[member.Mid] {
+			continue
+		}
+		if member.Mid <= 0 && seenNames[name] {
+			continue
+		}
+
+		names = append(names, name)
+		if member.Mid > 0 {
+			seenMids[member.Mid] = true
+			role := strings.TrimSpace(member.Title)
+			if role == "" {
+				role = "合作者"
+			}
+			mids = append(mids, member.Mid)
+			roles = append(roles, role)
+		} else {
+			seenNames[name] = true
+		}
+	}
+
+	return names, mids, roles
 }
 
 // 向列表中添加一个项目
@@ -81,10 +145,13 @@ func (VideoList *VideoList) AddVideo(sessdata, bvid string, downloadCompilation 
 		list.Meta.Author = video.Up.Name
 		list.Meta.Desc = video.Meta.Desc
 		list.Meta.Tags = video.Meta.Tags
-		// 构建多作者列表：UP主 + 合作者
-		list.Meta.Authors = append(list.Meta.Authors, video.Up.Name)
-		for _, staff := range video.Up.Staff {
-			list.Meta.Authors = append(list.Meta.Authors, staff.Name)
+		list.Meta.Authors, list.Meta.AuthorMids, list.Meta.AuthorRoles = buildAuthors(
+			video.Up.Name, video.Up.Mid, video.Up.Staff,
+		)
+		list.Meta.UpMid = video.Up.Mid
+		if tagErr != nil {
+			list.TagsWarning = tagErr.Error()
+			list.Meta.TagsWarning = tagErr.Error()
 		}
 		list.Delete = false
 
@@ -137,6 +204,9 @@ func (VideoList *VideoList) AddAudio(sessdata, auid string) error {
 	list.Meta.Author = audio.Up.Author
 	list.Meta.Lyrics_path = audio.Meta.Lyric
 	list.Meta.SongName = audio.Meta.Title
+	if audio.Up.Author != "" {
+		list.Meta.Authors = []string{audio.Up.Author}
+	}
 
 	list.IsAudio = true
 	list.Delete = false
