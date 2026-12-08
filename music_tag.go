@@ -78,15 +78,10 @@ type FileName struct {
 }
 
 func outputRootFor(cfg *Config, v *VideoInformation) string {
-	root := cfg.FileConfig.DownloadPath
 	if v.FavID > 0 {
-		title := CheckFileName(strings.TrimSpace(v.FavTitle))
-		if title == "" {
-			title = "收藏夹"
-		}
-		root = filepath.Join(root, fmt.Sprintf("%s_%d", title, v.FavID))
+		return favoriteDir(cfg, v.FavTitle, v.FavID)
 	}
-	return root
+	return cfg.FileConfig.DownloadPath
 }
 
 // RenderOutputPath 按文件名模板计算最终输出路径。
