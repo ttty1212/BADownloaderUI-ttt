@@ -1,8 +1,9 @@
 <template>
     <HeadBar> 
-        <var-tabs v-model:active="activePage" style="max-width: 45%; margin: 0px auto;">
+        <var-tabs v-model:active="activePage" style="max-width: 60%; margin: 0px auto;">
             <var-tab><var-icon name="account-circle-outline" /> 个人空间</var-tab>
             <var-tab><var-icon name="content-copy" /> 批量下载</var-tab>
+            <var-tab><var-icon name="wrench" /> 音乐库工具</var-tab>
             <var-tab><var-icon name="code-json" /> 软件设置</var-tab>
         </var-tabs>
     </HeadBar>
@@ -18,6 +19,10 @@
                 </var-tab-item>
 
                 <var-tab-item>
+                    <LibraryTools/>
+                </var-tab-item>
+
+                <var-tab-item>
                     <SettingPage/>
                 </var-tab-item>
 
@@ -30,6 +35,7 @@
 import HeadBar from '../components/modules/head_bar.vue'
 import UserSpace from '../components/user_space.vue'
 import CollectDownload from '../components/collect_download.vue'
+import LibraryTools from '../components/library_tools.vue'
 import SettingPage from '../components/setting_page.vue'
 import { ref } from 'vue'
 import { EventsOn } from '../../wailsjs/runtime'

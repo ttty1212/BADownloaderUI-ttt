@@ -115,9 +115,9 @@ import FramePage from '../modules/frame_page.vue'
 import AdditionCard from '../modules/addition_card.vue'
 import { reactive, computed, ref, watch } from 'vue'
 // import { ClipboardGetText } from '../../../wailsjs/runtime'
-import { QueryVideo, QueryCollection, QueryCompilation, QueryAudio, QueryProfileVideo, AddVideoToList, AddCollectionToList, AddCompilationToList, AddAudioToList, AddProfileVideoToList } from '../../../wailsjs/go/main/App'
+import { QueryVideo, QueryCollection, QueryCompilation, QueryAudio, QueryProfileVideo, AddVideoToList, AddCollectionToList, AddCompilationToList, AddAudioToList, AddProfileVideoToList, PreviewFavoriteUpdate, SyncFavorite, GetPlaylistUpdateEnabled } from '../../../wailsjs/go/main/App'
 import { EventsOn, EventsEmit } from '../../../wailsjs/runtime'
-import { Snackbar } from '@varlet/ui'
+import { Dialog, Snackbar } from '@varlet/ui'
 
 const props = defineProps(['parms', 'status'])
 const emit = defineEmits(['update:parms', 'update:status', 'updateBadge'])
@@ -316,12 +316,45 @@ function openRightPanel() {
 
     switch (QueryType.value) {
         case 0: // Collection
-            addItToList.value = () => {
+            addItToList.value = async () => {
                 CardStatus.ConfirmBtnLoadig = true;
-                AddCollectionToList(parms.value.videoListPath, resp.fid, props.parms.options.downCount, props.parms.options.downPart).then(()=>{
+                try {
+                    const diff = await PreviewFavoriteUpdate(parms.value.videoListPath, String(resp.fid));
+                    if (diff.exists) {
+                        const enabled = await GetPlaylistUpdateEnabled();
+                        if (!enabled) {
+                            Snackbar.warning("该收藏夹已有歌单，歌单更新功能已关闭");
+                            return;
+                        }
+                        const summary = [
+                            `新增 ${diff.added} 首`,
+                            `用户移除 ${diff.removed} 首`,
+                            `换源 ${diff.source_changed} 首`,
+                            `失效 ${diff.invalid} 首（保留）`,
+                            `未知 ${diff.unknown} 首（保留）`,
+                        ].join("\n");
+                        const choice = await Dialog({
+                            title: "更新已有歌单",
+                            message: summary,
+                            confirmButtonText: "一键更新",
+                            cancelButtonText: "取消",
+                        });
+                        if (choice !== "confirm") {
+                            return;
+                        }
+                        const result = await SyncFavorite(parms.value.videoListPath, String(resp.fid));
+                        Snackbar.success(`歌单更新完成：下载 ${result.downloaded} 首，失败 ${result.failed} 首`);
+                        afterAdd();
+                        return;
+                    }
+                    await AddCollectionToList(parms.value.videoListPath, resp.fid, props.parms.options.downCount, props.parms.options.downPart);
                     Snackbar.success("添加完成");
                     afterAdd();
-                });
+                } catch (err) {
+                    Snackbar.error("操作失败：" + (err?.message || err));
+                } finally {
+                    CardStatus.ConfirmBtnLoadig = false;
+                }
             }
             break;
     

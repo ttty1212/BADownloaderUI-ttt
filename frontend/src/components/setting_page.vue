@@ -76,6 +76,14 @@
                         </var-cell>
                     </var-tooltip>
 
+                    <var-tooltip content="开启后，添加已有歌单的收藏夹时会提示一键更新；关闭后不会显示更新入口" style="width: 100%; margin-bottom: 10px;">
+                        <var-cell> 启用歌单更新
+                            <template #extra>
+                                <var-switch v-model="config.playlist_config.update_enabled" variant @change="changeCfg" />
+                            </template>
+                        </var-cell>
+                    </var-tooltip>
+
                     <var-tooltip content="选择下载音频的质量，自动模式会优先选择最高质量" style="width: 100%; margin-bottom: 10px;">
                         <var-cell> 音频质量选择
                             <template #extra>

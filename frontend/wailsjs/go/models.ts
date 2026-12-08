@@ -187,6 +187,18 @@ export namespace main {
 	        this.stream = source["stream"];
 	    }
 	}
+	export class PlaylistConfig {
+	    update_enabled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlaylistConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.update_enabled = source["update_enabled"];
+	    }
+	}
 	export class FileConfig {
 	    convert_format: boolean;
 	    file_name_template: string;
@@ -228,6 +240,7 @@ export namespace main {
 	    download_config: DownloadConfig;
 	    file_config: FileConfig;
 	    audio_config: AudioConfig;
+	    playlist_config: PlaylistConfig;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -241,6 +254,7 @@ export namespace main {
 	        this.download_config = this.convertValues(source["download_config"], DownloadConfig);
 	        this.file_config = this.convertValues(source["file_config"], FileConfig);
 	        this.audio_config = this.convertValues(source["audio_config"], AudioConfig);
+	        this.playlist_config = this.convertValues(source["playlist_config"], PlaylistConfig);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -287,13 +301,41 @@ export namespace main {
 	    }
 	}
 	
+	export class LibraryResult {
+	    path: string;
+	    total: number;
+	    success: number;
+	    skipped: number;
+	    failed: number;
+	    warnings: string[];
+	    errors: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new LibraryResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.total = source["total"];
+	        this.success = source["success"];
+	        this.skipped = source["skipped"];
+	        this.failed = source["failed"];
+	        this.warnings = source["warnings"];
+	        this.errors = source["errors"];
+	    }
+	}
 	export class MetaInformation {
 	    song_name: string;
 	    cover: string;
 	    author: string;
 	    authors: string[];
+	    author_mids: number[];
+	    author_roles: string[];
+	    up_mid: number;
 	    desc: string;
 	    tags: string[];
+	    tags_warning?: string;
 	    lyrics_path: string;
 	
 	    static createFrom(source: any = {}) {
@@ -306,9 +348,163 @@ export namespace main {
 	        this.cover = source["cover"];
 	        this.author = source["author"];
 	        this.authors = source["authors"];
+	        this.author_mids = source["author_mids"];
+	        this.author_roles = source["author_roles"];
+	        this.up_mid = source["up_mid"];
 	        this.desc = source["desc"];
 	        this.tags = source["tags"];
+	        this.tags_warning = source["tags_warning"];
 	        this.lyrics_path = source["lyrics_path"];
+	    }
+	}
+	
+	export class PlaylistEntry {
+	    order: number;
+	    media_id: number;
+	    media_type: string;
+	    bvid?: string;
+	    auid?: string;
+	    cid: number;
+	    part_id: number;
+	    title: string;
+	    page_title?: string;
+	    artist?: string;
+	    fav_time: number;
+	    file: string;
+	    in_favorite: boolean;
+	    available: boolean;
+	    status?: string;
+	    source_update_failed?: boolean;
+	    excluded?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlaylistEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.order = source["order"];
+	        this.media_id = source["media_id"];
+	        this.media_type = source["media_type"];
+	        this.bvid = source["bvid"];
+	        this.auid = source["auid"];
+	        this.cid = source["cid"];
+	        this.part_id = source["part_id"];
+	        this.title = source["title"];
+	        this.page_title = source["page_title"];
+	        this.artist = source["artist"];
+	        this.fav_time = source["fav_time"];
+	        this.file = source["file"];
+	        this.in_favorite = source["in_favorite"];
+	        this.available = source["available"];
+	        this.status = source["status"];
+	        this.source_update_failed = source["source_update_failed"];
+	        this.excluded = source["excluded"];
+	    }
+	}
+	export class PlaylistDiff {
+	    exists: boolean;
+	    added: number;
+	    removed: number;
+	    source_changed: number;
+	    invalid: number;
+	    unknown: number;
+	    added_entries: PlaylistEntry[];
+	    removed_entries: PlaylistEntry[];
+	    source_changed_entries: PlaylistEntry[];
+	    invalid_entries: PlaylistEntry[];
+	    unknown_entries: PlaylistEntry[];
+	
+	    static createFrom(source: any = {}) {
+	        return new PlaylistDiff(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.exists = source["exists"];
+	        this.added = source["added"];
+	        this.removed = source["removed"];
+	        this.source_changed = source["source_changed"];
+	        this.invalid = source["invalid"];
+	        this.unknown = source["unknown"];
+	        this.added_entries = this.convertValues(source["added_entries"], PlaylistEntry);
+	        this.removed_entries = this.convertValues(source["removed_entries"], PlaylistEntry);
+	        this.source_changed_entries = this.convertValues(source["source_changed_entries"], PlaylistEntry);
+	        this.invalid_entries = this.convertValues(source["invalid_entries"], PlaylistEntry);
+	        this.unknown_entries = this.convertValues(source["unknown_entries"], PlaylistEntry);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class PlaylistUpdateResult {
+	    diff: PlaylistDiff;
+	    downloaded: number;
+	    failed: number;
+	    playlist_path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlaylistUpdateResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.diff = this.convertValues(source["diff"], PlaylistDiff);
+	        this.downloaded = source["downloaded"];
+	        this.failed = source["failed"];
+	        this.playlist_path = source["playlist_path"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RenamePreview {
+	    old_name: string;
+	    new_name: string;
+	    reason: string;
+	    target_exists: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RenamePreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.old_name = source["old_name"];
+	        this.new_name = source["new_name"];
+	        this.reason = source["reason"];
+	        this.target_exists = source["target_exists"];
 	    }
 	}
 	export class VideoInformation {
@@ -320,6 +516,14 @@ export namespace main {
 	    part_id: number;
 	    is_audio: boolean;
 	    delete: boolean;
+	    fav_id?: number;
+	    fav_title?: string;
+	    fav_time?: number;
+	    fav_order?: number;
+	    media_id?: number;
+	    media_type?: string;
+	    status?: string;
+	    tags_warning?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoInformation(source);
@@ -335,6 +539,14 @@ export namespace main {
 	        this.part_id = source["part_id"];
 	        this.is_audio = source["is_audio"];
 	        this.delete = source["delete"];
+	        this.fav_id = source["fav_id"];
+	        this.fav_title = source["fav_title"];
+	        this.fav_time = source["fav_time"];
+	        this.fav_order = source["fav_order"];
+	        this.media_id = source["media_id"];
+	        this.media_type = source["media_type"];
+	        this.status = source["status"];
+	        this.tags_warning = source["tags_warning"];
 	    }
 	}
 	export class VideoList {

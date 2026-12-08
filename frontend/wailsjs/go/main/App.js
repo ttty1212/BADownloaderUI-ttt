@@ -22,12 +22,20 @@ export function AddVideoToList(arg1, arg2, arg3) {
   return window['go']['main']['App']['AddVideoToList'](arg1, arg2, arg3);
 }
 
+export function ApplyLibraryDuplicateFixes(arg1, arg2) {
+  return window['go']['main']['App']['ApplyLibraryDuplicateFixes'](arg1, arg2);
+}
+
 export function Checkffmpeg() {
   return window['go']['main']['App']['Checkffmpeg']();
 }
 
 export function CreatVideoList() {
   return window['go']['main']['App']['CreatVideoList']();
+}
+
+export function GenerateLibraryM3U(arg1) {
+  return window['go']['main']['App']['GenerateLibraryM3U'](arg1);
 }
 
 export function GetAppVersion() {
@@ -40,6 +48,10 @@ export function GetFavCollect(arg1) {
 
 export function GetListCount(arg1) {
   return window['go']['main']['App']['GetListCount'](arg1);
+}
+
+export function GetPlaylistUpdateEnabled() {
+  return window['go']['main']['App']['GetPlaylistUpdateEnabled']();
 }
 
 export function GetTheme() {
@@ -70,12 +82,24 @@ export function LoginBilibili() {
   return window['go']['main']['App']['LoginBilibili']();
 }
 
+export function OpenDirectoryDialog(arg1) {
+  return window['go']['main']['App']['OpenDirectoryDialog'](arg1);
+}
+
 export function OpenDownloadFolader() {
   return window['go']['main']['App']['OpenDownloadFolader']();
 }
 
 export function OpenFileDialog() {
   return window['go']['main']['App']['OpenFileDialog']();
+}
+
+export function PreviewFavoriteUpdate(arg1, arg2) {
+  return window['go']['main']['App']['PreviewFavoriteUpdate'](arg1, arg2);
+}
+
+export function PreviewLibraryDuplicateTitles(arg1) {
+  return window['go']['main']['App']['PreviewLibraryDuplicateTitles'](arg1);
 }
 
 export function QueryAudio(arg1) {
@@ -116,6 +140,10 @@ export function SaveVideoList(arg1, arg2) {
 
 export function SaveVideoListTo(arg1) {
   return window['go']['main']['App']['SaveVideoListTo'](arg1);
+}
+
+export function SyncFavorite(arg1, arg2) {
+  return window['go']['main']['App']['SyncFavorite'](arg1, arg2);
 }
 
 export function TidyVideoList(arg1) {
