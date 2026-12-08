@@ -171,6 +171,21 @@ func (a *App) AddCollectionToList(listPath, fid string, count int, downloadCompi
 		return err
 	}
 
+	favID, err := strconv.Atoi(fid)
+	if err != nil {
+		return errors.New("收藏夹 ID 无效")
+	}
+	existing, _, err := findPlaylistForFavorite(cfg, favID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		if !cfg.PlaylistConfig.UpdateEnabled {
+			return errors.New("该收藏夹已有歌单，歌单更新功能已关闭")
+		}
+		return errors.New("该收藏夹已有歌单，请使用“更新已有歌单”")
+	}
+
 	videoList := new(VideoList)
 	err = videoList.Get(listPath)
 	if err != nil {
@@ -503,4 +518,41 @@ func (a *App) OpenDownloadFolader() error {
 	}
 
 	return nil
+}
+
+// GetPlaylistUpdateEnabled 返回歌单更新开关状态。
+func (a *App) GetPlaylistUpdateEnabled() bool {
+	cfg := new(Config)
+	if err := cfg.Get(); err != nil {
+		return false
+	}
+	return cfg.PlaylistConfig.UpdateEnabled
+}
+
+// OpenDirectoryDialog 打开目录选择窗口。
+func (a *App) OpenDirectoryDialog(title string) (string, error) {
+	option := wails.OpenDialogOptions{
+		DefaultDirectory: "./",
+		Title:            title,
+	}
+	path, err := wails.OpenDirectoryDialog(a.ctx, option)
+	if err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// GenerateLibraryM3U 为指定目录生成按序数排序的 M3U。
+func (a *App) GenerateLibraryM3U(dir string) (LibraryResult, error) {
+	return GenerateM3U(dir)
+}
+
+// PreviewLibraryDuplicateTitles 预览可清理的重复标题文件名。
+func (a *App) PreviewLibraryDuplicateTitles(dir string) ([]RenamePreview, error) {
+	return PreviewDuplicateTitles(dir)
+}
+
+// ApplyLibraryDuplicateFixes 执行重复标题文件名清理。
+func (a *App) ApplyLibraryDuplicateFixes(dir string, previews []RenamePreview) (LibraryResult, error) {
+	return ApplyDuplicateTitleFixes(dir, previews)
 }

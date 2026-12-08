@@ -163,37 +163,3 @@ func OutputFile(cfg *Config, v *VideoInformation, index int, finalFormat string)
 	sourcePath := path.Join(cfg.FileConfig.CachePath, "music", strconv.Itoa(v.Cid)+v.Format)
 	return moveFile(sourcePath, destPath)
 }
-
-// 修改 TAG（单音频）
-func SingleChangeTag(cfg *Config, opt *DownloadOption, auid, songName, songAuthor string) error {
-
-	// 准备参数
-	file := cfg.FileConfig.CachePath + "/single/music/" + auid + AudioType.m4a
-	songCover := cfg.FileConfig.CachePath + "/single/cover/" + auid + ".jpg"
-
-	writeTags := tagwriter.Tags{}
-	if opt.SongName {
-		writeTags.Title = songName
-	}
-	if opt.SongAuthor {
-		writeTags.Artist = songAuthor
-	}
-	if opt.SongCover && IsFileExists(songCover) {
-		writeTags.CoverPath = songCover
-	}
-	return tagwriter.WriteAuto(file, writeTags)
-}
-
-// 输出文件
-func SingleOutputFile(cfg *Config, uuid, Title string) error {
-
-	sourcePath := path.Join(cfg.FileConfig.CachePath, "single/music", uuid+AudioType.m4a)
-	destPath := path.Join(cfg.FileConfig.DownloadPath, Title+AudioType.mp3)
-
-	// 重命名歌曲文件并移动位置
-	err := os.Rename(sourcePath, destPath)
-	if err != nil {
-		return err
-	}
-	return nil
-}

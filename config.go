@@ -14,6 +14,7 @@ type Config struct {
 	DownloadConfig DownloadConfig `json:"download_config"`
 	FileConfig     FileConfig     `json:"file_config"`
 	AudioConfig    AudioConfig    `json:"audio_config"`
+	PlaylistConfig PlaylistConfig `json:"playlist_config"`
 	Account        Account
 }
 
@@ -32,6 +33,10 @@ type FileConfig struct {
 
 type AudioConfig struct {
 	Quality string `json:"quality"` // 音频质量：auto, flac, high, normal
+}
+
+type PlaylistConfig struct {
+	UpdateEnabled bool `json:"update_enabled"`
 }
 
 type Account struct {
@@ -111,6 +116,12 @@ func UpdateConfig(filePath string) error {
 		}
 	}
 
+	if playlistConfig, ok := configMap["playlist_config"].(map[string]interface{}); ok {
+		if v, ok := playlistConfig["update_enabled"].(bool); ok {
+			config.PlaylistConfig.UpdateEnabled = v
+		}
+	}
+
 	if account, ok := configMap["account"].(map[string]interface{}); ok {
 		if v, ok := account["is_login"].(bool); ok {
 			config.Account.IsLogin = v
@@ -163,6 +174,9 @@ func (cfg *Config) init() {
 		},
 		AudioConfig: AudioConfig{
 			Quality: "auto", // 默认自动选择质量
+		},
+		PlaylistConfig: PlaylistConfig{
+			UpdateEnabled: true,
 		},
 		Account: Account{
 			IsLogin:           false,

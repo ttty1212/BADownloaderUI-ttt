@@ -32,14 +32,10 @@ func (a *App) startup(ctx context.Context) {
 	err3 := os.MkdirAll(cachePath, 0755)
 	err4 := os.MkdirAll(cachePath+"/music", 0755)
 	err5 := os.MkdirAll(cachePath+"/cover", 0755)
-	err6 := os.MkdirAll(cachePath+"/single/cover", 0755)
-	err7 := os.MkdirAll(cachePath+"/single/music", 0755)
 	if err2 != nil ||
 		err3 != nil ||
 		err4 != nil ||
-		err5 != nil ||
-		err6 != nil ||
-		err7 != nil {
+		err5 != nil {
 		wails.LogFatal(a.ctx, "Initialize Folder Faild")
 	} else {
 		wails.LogInfo(a.ctx, "Initialize Folder Successful")
