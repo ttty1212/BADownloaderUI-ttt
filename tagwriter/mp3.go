@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/bogem/id3v2"
@@ -44,6 +45,27 @@ func WriteMP3(file string, tags Tags) error {
 			Encoding:    id3v2.EncodingUTF8,
 			Description: "BV号",
 			Value:       tags.BVID,
+		})
+	}
+	if tags.UpMid > 0 {
+		tag.AddUserDefinedTextFrame(id3v2.UserDefinedTextFrame{
+			Encoding:    id3v2.EncodingUTF8,
+			Description: "BILIBILI_UP_MID",
+			Value:       strconv.Itoa(tags.UpMid),
+		})
+	}
+	if tags.AuthorMids != "" {
+		tag.AddUserDefinedTextFrame(id3v2.UserDefinedTextFrame{
+			Encoding:    id3v2.EncodingUTF8,
+			Description: "BILIBILI_AUTHOR_MIDS",
+			Value:       tags.AuthorMids,
+		})
+	}
+	if tags.AuthorRoles != "" {
+		tag.AddUserDefinedTextFrame(id3v2.UserDefinedTextFrame{
+			Encoding:    id3v2.EncodingUTF8,
+			Description: "BILIBILI_AUTHOR_ROLES",
+			Value:       tags.AuthorRoles,
 		})
 	}
 	if tags.CoverPath != "" {

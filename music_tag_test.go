@@ -35,12 +35,15 @@ func TestChangeTagFLAC(t *testing.T) {
 		t.Fatalf("Comment/Picture 块数量 = %d/%d, want 1/1", commentBlocks, pictureBlocks)
 	}
 	want := map[string]string{
-		"TITLE":   "歌名",
-		"ARTIST":  "UP/合作者",
-		"COMMENT": "简介",
-		"GENRE":   "tag1;tag2",
-		"BVID":    "BV1xx411c7mD",
-		"BV号":     "BV1xx411c7mD",
+		"TITLE":                 "歌名",
+		"ARTIST":                "UP/合作者",
+		"COMMENT":               "简介",
+		"GENRE":                 "tag1;tag2",
+		"BVID":                  "BV1xx411c7mD",
+		"BV号":                   "BV1xx411c7mD",
+		"BILIBILI_UP_MID":       "100",
+		"BILIBILI_AUTHOR_MIDS":  "100,200",
+		"BILIBILI_AUTHOR_ROLES": "UP主,作词",
 	}
 	for key, value := range want {
 		if comments[key] != value {
@@ -89,6 +92,12 @@ func TestChangeTagMP3(t *testing.T) {
 	}
 	if found["BVID"] != "BV1xx411c7mD" {
 		t.Errorf("BVID = %q", found["BVID"])
+	}
+	if found["BILIBILI_UP_MID"] != "100" {
+		t.Errorf("BILIBILI_UP_MID = %q", found["BILIBILI_UP_MID"])
+	}
+	if found["BILIBILI_AUTHOR_MIDS"] != "100,200" {
+		t.Errorf("BILIBILI_AUTHOR_MIDS = %q", found["BILIBILI_AUTHOR_MIDS"])
 	}
 
 	if ffprobe, err := exec.LookPath("ffprobe"); err == nil {
@@ -156,6 +165,16 @@ func TestChangeTagFLACInMP4(t *testing.T) {
 		!strings.Contains(tags["comment"], "BVID: BV1xx411c7mD") {
 		t.Errorf("comment = %q", tags["comment"])
 	}
+	foundHidden := false
+	for key, value := range tags {
+		if strings.Contains(strings.ToLower(key), "bilibili") || value == "100,200" {
+			foundHidden = true
+			break
+		}
+	}
+	if !foundHidden {
+		t.Errorf("未找到隐藏 UID 标签: %#v", tags)
+	}
 }
 
 func prepareTagTest(t *testing.T, ffmpeg, format, name string, audioArgs ...string) (*Config, *VideoInformation, string) {
@@ -192,6 +211,9 @@ func prepareTagTest(t *testing.T, ffmpeg, format, name string, audioArgs ...stri
 	v.Meta.SongName = "歌名"
 	v.Meta.Author = "UP"
 	v.Meta.Authors = []string{"UP", "合作者"}
+	v.Meta.UpMid = 100
+	v.Meta.AuthorMids = []int{100, 200}
+	v.Meta.AuthorRoles = []string{"UP主", "作词"}
 	v.Meta.Desc = "简介"
 	v.Meta.Tags = []string{"tag1", "tag2"}
 

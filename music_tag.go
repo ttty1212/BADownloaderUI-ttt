@@ -39,6 +39,11 @@ func ChangeTag(cfg *Config, opt *DownloadOption, v *VideoInformation) error {
 		Genre:   songGenre,
 		BVID:    bvid,
 	}
+	writeTags.UpMid = v.Meta.UpMid
+	if len(v.Meta.AuthorMids) > 0 {
+		writeTags.AuthorMids = joinInts(v.Meta.AuthorMids, ",")
+		writeTags.AuthorRoles = strings.Join(v.Meta.AuthorRoles, ",")
+	}
 	if opt.SongName && songName != "" {
 		writeTags.Title = songName
 	}
@@ -51,6 +56,14 @@ func ChangeTag(cfg *Config, opt *DownloadOption, v *VideoInformation) error {
 		writeTags.CoverPath = songCover
 	}
 	return tagwriter.WriteAuto(file, writeTags)
+}
+
+func joinInts(values []int, sep string) string {
+	parts := make([]string, len(values))
+	for i, value := range values {
+		parts[i] = strconv.Itoa(value)
+	}
+	return strings.Join(parts, sep)
 }
 
 type FileName struct {

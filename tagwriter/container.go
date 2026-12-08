@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	mp4tag "github.com/Sorrow446/go-mp4tag"
@@ -13,12 +14,15 @@ import (
 // Tags 描述需要写入音频文件的元数据。
 // 空字段表示不修改文件中已有的对应字段。
 type Tags struct {
-	Title     string
-	Artist    string
-	Comment   string
-	Genre     string
-	BVID      string
-	CoverPath string
+	Title       string
+	Artist      string
+	Comment     string
+	Genre       string
+	BVID        string
+	CoverPath   string
+	UpMid       int
+	AuthorMids  string
+	AuthorRoles string
 }
 
 // WriteAuto 根据文件头自动选择标签写入方式：
@@ -48,6 +52,15 @@ func WriteAuto(file string, tags Tags) error {
 		if tags.BVID != "" {
 			fields["BVID"] = tags.BVID
 			fields["BV号"] = tags.BVID
+		}
+		if tags.UpMid > 0 {
+			fields["BILIBILI_UP_MID"] = strconv.Itoa(tags.UpMid)
+		}
+		if tags.AuthorMids != "" {
+			fields["BILIBILI_AUTHOR_MIDS"] = tags.AuthorMids
+		}
+		if tags.AuthorRoles != "" {
+			fields["BILIBILI_AUTHOR_ROLES"] = tags.AuthorRoles
 		}
 		return WriteFLAC(file, fields, tags.CoverPath)
 	case "mp4":
@@ -108,6 +121,19 @@ func WriteMP4(file string, tags Tags) error {
 		Artist:  tags.Artist,
 		Comment: comment,
 		Genre:   tags.Genre,
+	}
+	custom := make(map[string]string)
+	if tags.UpMid > 0 {
+		custom["BILIBILI_UP_MID"] = strconv.Itoa(tags.UpMid)
+	}
+	if tags.AuthorMids != "" {
+		custom["BILIBILI_AUTHOR_MIDS"] = tags.AuthorMids
+	}
+	if tags.AuthorRoles != "" {
+		custom["BILIBILI_AUTHOR_ROLES"] = tags.AuthorRoles
+	}
+	if len(custom) > 0 {
+		mp4Tags.Custom = custom
 	}
 
 	coverType := uint32(0)
