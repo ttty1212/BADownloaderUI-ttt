@@ -122,7 +122,11 @@ func UpdateConfig(filePath string) error {
 		}
 	}
 
-	if account, ok := configMap["account"].(map[string]interface{}); ok {
+	account, ok := configMap["account"].(map[string]interface{})
+	if !ok {
+		account, ok = configMap["Account"].(map[string]interface{})
+	}
+	if ok {
 		if v, ok := account["is_login"].(bool); ok {
 			config.Account.IsLogin = v
 		}

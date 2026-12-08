@@ -36,6 +36,8 @@ func findPlaylistForFavorite(cfg *Config, favID int) (*Playlist, string, error) 
 		return nil, "", err
 	}
 	suffix := "_" + strconv.Itoa(favID)
+	bestPath := ""
+	var bestMod time.Time
 	for _, entry := range entries {
 		if !entry.IsDir() || !strings.HasSuffix(entry.Name(), suffix) {
 			continue
@@ -44,22 +46,33 @@ func findPlaylistForFavorite(cfg *Config, favID int) (*Playlist, string, error) 
 		if !IsFileExists(path) {
 			continue
 		}
-		playlist, err := LoadPlaylist(path)
+		info, err := entry.Info()
 		if err != nil {
-			return nil, "", err
+			continue
 		}
-		if playlist.Source.Type == "" {
-			playlist.Source.Type = "bilibili_fav"
+		if bestPath == "" || info.ModTime().After(bestMod) {
+			bestPath = path
+			bestMod = info.ModTime()
 		}
-		if playlist.Source.FID == 0 {
-			playlist.Source.FID = favID
-		}
-		if strings.TrimSpace(playlist.Source.Title) == "" {
-			playlist.Source.Title = strings.TrimSuffix(entry.Name(), suffix)
-		}
-		return playlist, path, nil
 	}
-	return nil, "", nil
+	if bestPath == "" {
+		return nil, "", nil
+	}
+	playlist, err := LoadPlaylist(bestPath)
+	if err != nil {
+		return nil, "", err
+	}
+	if playlist.Source.Type == "" {
+		playlist.Source.Type = "bilibili_fav"
+	}
+	if playlist.Source.FID == 0 {
+		playlist.Source.FID = favID
+	}
+	if strings.TrimSpace(playlist.Source.Title) == "" {
+		dirName := filepath.Base(filepath.Dir(bestPath))
+		playlist.Source.Title = strings.TrimSuffix(dirName, suffix)
+	}
+	return playlist, bestPath, nil
 }
 
 func resolveFavoriteTitle(cfg *Config, videoList *VideoList, favID int, sessdata string) (string, error) {
@@ -783,7 +796,8 @@ func ensureFavoritePlaylists(cfg *Config, list *VideoList) error {
 		if err := SavePlaylist(playlistPath, playlist); err != nil {
 			return err
 		}
-		if err := WriteM3U(m3uPathFor(cfg, favTitle, favID), playlist); err != nil {
+		m3uPath := filepath.Join(filepath.Dir(playlistPath), "playlist.m3u")
+		if err := WriteM3U(m3uPath, playlist); err != nil {
 			return err
 		}
 	}

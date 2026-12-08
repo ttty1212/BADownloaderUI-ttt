@@ -101,10 +101,6 @@ func playlistPathFor(cfg *Config, favTitle string, favID int) string {
 	return filepath.Join(favoriteDir(cfg, favTitle, favID), "playlist.json")
 }
 
-func m3uPathFor(cfg *Config, favTitle string, favID int) string {
-	return filepath.Join(favoriteDir(cfg, favTitle, favID), "playlist.m3u")
-}
-
 func expectedFinalFormat(cfg *Config, v *VideoInformation) string {
 	if v.Format != "" {
 		if v.Format == AudioType.m4a && cfg.FileConfig.ConvertFormat {
@@ -335,7 +331,7 @@ func WriteM3U(path string, playlist *Playlist) error {
 	builder.WriteString("#EXTM3U\n")
 	builder.WriteString("#EXTENC: UTF-8\n\n")
 	for _, entry := range entries {
-		if entry.Excluded {
+		if entry.Excluded || entry.File == "" {
 			continue
 		}
 		display := fmt.Sprintf("%d_%s", entry.Order, entry.Title)
