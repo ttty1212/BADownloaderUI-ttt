@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -75,30 +77,96 @@ type FileName struct {
 	Format   string
 }
 
-// 输出文件
-func OutputFile(cfg *Config, v *VideoInformation, fileName FileName) error {
-	// 处理模板和生成文件名
+func outputRootFor(cfg *Config, v *VideoInformation) string {
+	root := cfg.FileConfig.DownloadPath
+	if v.FavID > 0 {
+		title := CheckFileName(strings.TrimSpace(v.FavTitle))
+		if title == "" {
+			title = "收藏夹"
+		}
+		root = filepath.Join(root, fmt.Sprintf("%s_%d", title, v.FavID))
+	}
+	return root
+}
+
+// RenderOutputPath 按文件名模板计算最终输出路径。
+// 收藏夹条目使用 FavOrder，其他来源沿用列表下标；finalFormat 必须是最终扩展名。
+func RenderOutputPath(cfg *Config, v *VideoInformation, index int, finalFormat string) (string, error) {
+	if finalFormat == "" {
+		finalFormat = v.Format
+	}
 	tmpl, err := template.New("filename").Parse(cfg.FileConfig.FileNameTemplate)
 	if err != nil {
-		return err
+		return "", err
+	}
+
+	fileName := FileName{
+		Title:    v.Title,
+		Subtitle: v.PageTitle,
+		Quality:  "hires",
+		ID:       index,
+		Format:   finalFormat,
+	}
+	if v.FavOrder > 0 {
+		fileName.ID = v.FavOrder
+	}
+	if !v.IsAudio {
+		fileName.Bvid = v.Bvid
+	}
+	if finalFormat != AudioType.flac {
+		fileName.Quality = "normal"
 	}
 
 	var output bytes.Buffer
-	err = tmpl.Execute(&output, fileName)
+	if err := tmpl.Execute(&output, fileName); err != nil {
+		return "", err
+	}
+
+	root, err := filepath.Abs(outputRootFor(cfg, v))
+	if err != nil {
+		return "", err
+	}
+	dest, err := filepath.Abs(filepath.Join(root, output.String()))
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, dest)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("输出路径超出下载目录: %s", output.String())
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// findExistingOutput 按候选最终格式检查是否已有输出文件。
+func findExistingOutput(cfg *Config, v *VideoInformation, index int, formats []string) (string, bool, error) {
+	seen := make(map[string]bool, len(formats))
+	for _, format := range formats {
+		if format == "" || seen[format] {
+			continue
+		}
+		seen[format] = true
+		dest, err := RenderOutputPath(cfg, v, index, format)
+		if err != nil {
+			return "", false, err
+		}
+		if IsFileExists(dest) {
+			return dest, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// 输出文件
+func OutputFile(cfg *Config, v *VideoInformation, index int, finalFormat string) error {
+	destPath, err := RenderOutputPath(cfg, v, index, finalFormat)
 	if err != nil {
 		return err
 	}
-
-	// 添加路径
 	sourcePath := path.Join(cfg.FileConfig.CachePath, "music", strconv.Itoa(v.Cid)+v.Format)
-	destPath := path.Join(cfg.FileConfig.DownloadPath, output.String())
-
-	// 重命名歌曲文件并移动位置
-	err = os.Rename(sourcePath, destPath)
-	if err != nil {
-		return err
-	}
-	return nil
+	return moveFile(sourcePath, destPath)
 }
 
 // 修改 TAG（单音频）

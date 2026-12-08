@@ -2,6 +2,7 @@ package main
 
 import (
 	"bili-audio-downloader/bilibili"
+	"fmt"
 	"path"
 	"strconv"
 	"sync"
@@ -16,19 +17,11 @@ var AudioType = struct {
 }{m4a: ".m4a", mp3: ".mp3", flac: ".flac"}
 
 func (a *App) ListDownload(listPath string, opt DownloadOption) error {
-	// 初始化参数
 	cfg := new(Config)
 	err := cfg.Get()
 	if err != nil {
 		return err
 	}
-	sessdata := ""
-	if cfg.Account.UseAccount && cfg.Account.IsLogin {
-		sessdata = cfg.Account.SESSDATA
-	}
-
-	sem := make(chan struct{}, cfg.DownloadConfig.DownloadThreads+1)
-	var wg sync.WaitGroup
 
 	videoList := new(VideoList)
 	err = videoList.Get(listPath)
@@ -37,148 +30,144 @@ func (a *App) ListDownload(listPath string, opt DownloadOption) error {
 		return err
 	}
 
-	// 格式判断
-	audioType := AudioType.m4a
-	if cfg.FileConfig.ConvertFormat {
-		audioType = AudioType.mp3
-	}
-
-	// 遍历下载队列
+	sem := make(chan struct{}, cfg.DownloadConfig.DownloadThreads+1)
+	var wg sync.WaitGroup
 	for i, video := range videoList.List {
 		wg.Add(1)
-		// 并发函数
 		go func(v VideoInformation, num int) {
-			sem <- struct{}{} // 给通道中填入数据
-			// 下载完成后
+			sem <- struct{}{}
 			defer func() {
-				<-sem     // 释放一个并发槽
-				wg.Done() // 发出任务完成通知
-
+				<-sem
+				wg.Done()
 				wails.EventsEmit(a.ctx, "downloadFinish", v.Meta.SongName)
 			}()
 
-			var err error
-
-			// 处理文件名结构体
-			fileName := new(FileName)
-			fileName.Title = v.Title
-			fileName.Subtitle = v.PageTitle
-			fileName.ID = num
-			if !v.IsAudio {
-				fileName.Bvid = v.Bvid
+			if err := a.downloadOne(cfg, opt, &v, num, false); err != nil {
+				wails.LogErrorf(a.ctx, "(队列%d) 下载失败：%s", num, err)
 			}
-			fileName.Quality = "hires"
-
-			//判断是否已下载
-			finalFile := path.Join(cfg.FileConfig.DownloadPath, v.Title+audioType)
-			if IsFileExists(finalFile) {
-				wails.LogInfof(a.ctx, "跳过已存在的视频: %s", finalFile)
-				return
-			}
-
-			musicPathAndName := cfg.FileConfig.CachePath + "/music/" + strconv.Itoa(v.Cid)
-
-			// 下载视频
-			for i := 0; i < cfg.DownloadConfig.RetryCount; i++ {
-
-				// 音频下载逻辑
-				if v.IsAudio {
-					audio := new(bilibili.Audio)
-					audio.Auid = v.Bvid
-					err := audio.GetStream(sessdata)
-					if err != nil {
-						wails.LogErrorf(a.ctx, "(队列%d) 获取媒体流时出现错误：%s  (重试 %d )", num, err, i+1)
-						continue
-					}
-
-					// 下载媒体流
-					err = bilibili.StreamingDownloader(audio.Stream.StreamLink, musicPathAndName+AudioType.m4a)
-					if err != nil {
-						// 下载失败
-						wails.LogErrorf(a.ctx, "(队列%d) 下载时出现错误：%s  (重试 %d )", num, err, i+1)
-						continue
-					} else {
-						wails.LogInfof(a.ctx, "(队列%d) 下载视频成功", num)
-					}
-					break
-				}
-
-				err := v.GetStream(sessdata, cfg.AudioConfig.Quality)
-				if err != nil {
-					// 获取流失败
-					wails.LogErrorf(a.ctx, "(队列%d) 获取媒体流时出现错误：%s  (重试 %d )", num, err, i+1)
-					continue
-				}
-				// 下载媒体流
-				err = bilibili.StreamingDownloader(v.Audio.Stream, musicPathAndName+v.Format)
-				if err != nil {
-					// 下载失败
-					wails.LogErrorf(a.ctx, "(队列%d) 下载时出现错误：%s  (重试 %d )", num, err, i+1)
-					continue
-				} else {
-					wails.LogInfof(a.ctx, "(队列%d) 下载视频成功", num)
-				}
-
-				break
-			}
-
-			// 判断文件类型并转码
-			if v.Format == AudioType.m4a && cfg.FileConfig.ConvertFormat {
-				wails.LogInfof(a.ctx, "(队列%d) 转码为 MP3", num)
-				v.Format = AudioType.mp3
-				fileName.Format = AudioType.mp3
-
-				// 转码文件
-				err = ConventFile(musicPathAndName+AudioType.m4a, musicPathAndName+AudioType.mp3)
-				if err != nil {
-					wails.LogErrorf(a.ctx, "转码文件时发生错误：%s", err)
-				} else {
-					wails.LogInfof(a.ctx, "(队列%d) 转码文件成功", num)
-				}
-			} else {
-				wails.LogInfof(a.ctx, "(队列%d) 无需转码", num)
-				fileName.Format = v.Format
-			}
-
-			// 下载封面（在写入元数据前完成，避免标签写入时封面尚未就绪）
-			if opt.SongCover && v.Meta.Cover != "" {
-				err = bilibili.SaveFromURL(v.Meta.Cover, cfg.FileConfig.CachePath+"/cover/"+strconv.Itoa(v.Cid)+".jpg")
-				if err != nil {
-					wails.LogErrorf(a.ctx, "(队列%d) 保存封面时发生错误：%s", num, err)
-				} else {
-					wails.LogInfof(a.ctx, "(队列%d) 下载封面成功", num)
-				}
-			}
-
-			// 写入元数据
-			if v.Format != AudioType.flac {
-				fileName.Quality = "normal"
-			}
-			err = ChangeTag(cfg, &opt, &v)
-			if err != nil {
-				wails.LogErrorf(a.ctx, "(队列%d) 写入元数据时发生错误：%s", num, err)
-			} else {
-				wails.LogInfof(a.ctx, "(队列%d) 写入元数据成功", num)
-			}
-
-			// 输出文件
-			err = OutputFile(cfg, &v, *fileName)
-			if err != nil {
-				wails.LogErrorf(a.ctx, "输出文件时发生错误：%s", err)
-			} else {
-				wails.LogInfof(a.ctx, "(队列%d) 输出文件成功", num)
-			}
-
 		}(video, i)
 	}
-	// 等待任务执行完成
 	wg.Wait()
 
-	// 下载完成后保存列表
 	err = videoList.Save(listPath)
 	if err != nil {
 		return err
 	}
 
+	return nil
+}
+
+func expectedFormats(cfg *Config, v *VideoInformation) []string {
+	formats := make([]string, 0, 4)
+	if v.Format != "" {
+		formats = append(formats, v.Format)
+	}
+	if v.IsAudio {
+		formats = append(formats, AudioType.m4a)
+		if cfg.FileConfig.ConvertFormat {
+			formats = append(formats, AudioType.mp3)
+		}
+		return formats
+	}
+	if cfg.AudioConfig.Quality == "flac" {
+		formats = append(formats, AudioType.flac, AudioType.m4a)
+	} else {
+		formats = append(formats, AudioType.m4a)
+	}
+	if cfg.FileConfig.ConvertFormat {
+		formats = append(formats, AudioType.mp3)
+	}
+	return formats
+}
+
+// downloadOne 下载、转码、写标签并输出单个条目。
+// force 为 true 时跳过已存在检查，用于换源覆盖。
+func (a *App) downloadOne(cfg *Config, opt DownloadOption, v *VideoInformation, index int, force bool) error {
+	sessdata := ""
+	if cfg.Account.UseAccount && cfg.Account.IsLogin {
+		sessdata = cfg.Account.SESSDATA
+	}
+
+	if !force {
+		existing, ok, err := findExistingOutput(cfg, v, index, expectedFormats(cfg, v))
+		if err != nil {
+			return err
+		}
+		if ok {
+			wails.LogInfof(a.ctx, "跳过已存在的文件: %s", existing)
+			return nil
+		}
+	}
+
+	musicPathAndName := path.Join(cfg.FileConfig.CachePath, "music", strconv.Itoa(v.Cid))
+	var downloadErr error
+	for attempt := 0; attempt < cfg.DownloadConfig.RetryCount; attempt++ {
+		if v.IsAudio {
+			audio := new(bilibili.Audio)
+			audio.Auid = v.Bvid
+			if err := audio.GetStream(sessdata); err != nil {
+				downloadErr = err
+				wails.LogErrorf(a.ctx, "(队列%d) 获取媒体流时出现错误：%s  (重试 %d )", index, err, attempt+1)
+				continue
+			}
+			v.Format = AudioType.m4a
+			if err := bilibili.StreamingDownloader(audio.Stream.StreamLink, musicPathAndName+AudioType.m4a); err != nil {
+				downloadErr = err
+				wails.LogErrorf(a.ctx, "(队列%d) 下载时出现错误：%s  (重试 %d )", index, err, attempt+1)
+				continue
+			}
+			downloadErr = nil
+			break
+		}
+
+		if err := v.GetStream(sessdata, cfg.AudioConfig.Quality); err != nil {
+			downloadErr = err
+			wails.LogErrorf(a.ctx, "(队列%d) 获取媒体流时出现错误：%s  (重试 %d )", index, err, attempt+1)
+			continue
+		}
+		if err := bilibili.StreamingDownloader(v.Audio.Stream, musicPathAndName+v.Format); err != nil {
+			downloadErr = err
+			wails.LogErrorf(a.ctx, "(队列%d) 下载时出现错误：%s  (重试 %d )", index, err, attempt+1)
+			continue
+		}
+		downloadErr = nil
+		break
+	}
+	if downloadErr != nil {
+		return fmt.Errorf("重试 %d 次后仍失败: %w", cfg.DownloadConfig.RetryCount, downloadErr)
+	}
+	wails.LogInfof(a.ctx, "(队列%d) 下载媒体流成功", index)
+
+	if v.Format == AudioType.m4a && cfg.FileConfig.ConvertFormat {
+		wails.LogInfof(a.ctx, "(队列%d) 转码为 MP3", index)
+		if err := ConventFile(musicPathAndName+AudioType.m4a, musicPathAndName+AudioType.mp3); err != nil {
+			wails.LogErrorf(a.ctx, "(队列%d) 转码文件时发生错误：%s", index, err)
+		} else {
+			v.Format = AudioType.mp3
+			wails.LogInfof(a.ctx, "(队列%d) 转码文件成功", index)
+		}
+	} else {
+		wails.LogInfof(a.ctx, "(队列%d) 无需转码", index)
+	}
+
+	if opt.SongCover && v.Meta.Cover != "" {
+		coverPath := path.Join(cfg.FileConfig.CachePath, "cover", strconv.Itoa(v.Cid)+".jpg")
+		if err := bilibili.SaveFromURL(v.Meta.Cover, coverPath); err != nil {
+			wails.LogErrorf(a.ctx, "(队列%d) 保存封面时发生错误：%s", index, err)
+		} else {
+			wails.LogInfof(a.ctx, "(队列%d) 下载封面成功", index)
+		}
+	}
+
+	if err := ChangeTag(cfg, &opt, v); err != nil {
+		wails.LogErrorf(a.ctx, "(队列%d) 写入元数据时发生错误：%s", index, err)
+	} else {
+		wails.LogInfof(a.ctx, "(队列%d) 写入元数据成功", index)
+	}
+
+	if err := OutputFile(cfg, v, index, v.Format); err != nil {
+		return fmt.Errorf("输出文件失败: %w", err)
+	}
+	wails.LogInfof(a.ctx, "(队列%d) 输出文件成功", index)
 	return nil
 }
